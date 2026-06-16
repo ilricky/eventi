@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generatore Link Eventi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Nasconde i contenuti finché non viene deciso quale modalità mostrare */
+        .cloak { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Container Principale -->
+    <div id="app" class="cloak max-w-2xl w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-100">
+        <!-- Header -->
+        <div class="bg-indigo-600 p-6 text-white text-center">
+            <h1 class="text-3xl font-bold tracking-tight">📅 Event Linker</h1>
+            <p class="text-indigo-200 mt-2 text-sm">Crea e condividi eventi al volo, senza database.</p>
+        </div>
+
+        <!-- MODALITÀ CREAZIONE -->
+        <div id="create-mode" class="p-8 hidden">
+            <h2 class="text-xl font-semibold mb-6 text-slate-700 border-b pb-2">Crea un Nuovo Evento</h2>
+            <form id="event-form" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Titolo Evento *</label>
+                    <input type="text" id="title" required placeholder="Es. Riunione di Team" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">Inizio *</label>
+                        <input type="datetime-local" id="start" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">Fine *</label>
+                        <input type="datetime-local" id="end" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Luogo</label>
+                    <input type="text" id="location" placeholder="Es. Roma, IT oppure Link Zoom" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Descrizione</label>
+                    <textarea id="description" rows="3" placeholder="Dettagli aggiuntivi..." class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"></textarea>
+                </div>
+
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 mt-4">
+                    Genera Link Condivisibile
+                </button>
+            </form>
+
+            <!-- Risultato del Link Generato -->
+            <div id="result-container" class="mt-8 p-5 bg-indigo-50 rounded-xl border border-indigo-100 hidden transition-all duration-300">
+                <p class="text-sm font-medium text-indigo-800 mb-2">Il tuo link è pronto! Condividilo con i partecipanti:</p>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="generated-link" readonly class="flex-1 px-3 py-2 bg-white border border-indigo-200 rounded-md text-sm text-slate-600 outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button id="copy-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
+                        Copia
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODALITÀ RICEZIONE -->
+        <div id="view-mode" class="p-8 hidden">
+            <!-- Messaggio di errore -->
+            <div id="error-message" class="hidden text-center text-red-600 py-8">
+                <svg class="w-16 h-16 mx-auto mb-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <h2 class="text-xl font-bold">Errore di Caricamento</h2>
+                <p class="mt-2 text-sm text-slate-500">I dati dell'evento sembrano corrotti o mancanti nel link.</p>
+                <a href="?" class="mt-6 inline-block bg-indigo-100 text-indigo-700 px-6 py-2 rounded-lg font-medium hover:bg-indigo-200 transition">Crea un nuovo evento</a>
+            </div>
+
+            <!-- Dettagli Evento -->
+            <div id="event-details" class="hidden">
+                <div class="text-center mb-8">
+                    <h2 id="view-title" class="text-3xl font-bold text-slate-800 mb-4"></h2>
+                    
+                    <div class="inline-flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 bg-slate-50 px-6 py-4 rounded-xl border border-slate-100 w-full mb-6">
+                        <div class="text-center">
+                            <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Inizio</span>
+                            <span id="view-start" class="font-medium text-slate-700 text-sm"></span>
+                        </div>
+                        <div class="hidden sm:block w-px h-8 bg-slate-200"></div>
+                        <div class="text-center mt-2 sm:mt-0">
+                            <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Fine</span>
+                            <span id="view-end" class="font-medium text-slate-700 text-sm"></span>
+                        </div>
+                    </div>
+
+                    <div id="view-location-container" class="flex flex-col sm:flex-row items-center justify-center gap-2 text-slate-600 mb-6">
+                        <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                        <span id="view-location" class="font-medium text-sm"></span>
+                    </div>
+
+                    <div id="view-description-container">
+                        <p id="view-description" class="text-slate-600 text-sm bg-slate-50 p-4 rounded-lg border border-slate-100 text-left whitespace-pre-wrap"></p>
+                    </div>
+                </div>
+
+                <!-- Pulsanti di Esportazione -->
+                <div class="space-y-3">
+                    <p class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4 text-center">Aggiungi al tuo calendario</p>
+                    
+                    <a id="btn-google" target="_blank" class="flex items-center justify-center gap-3 w-full bg-white border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50 text-slate-700 font-medium py-3 px-4 rounded-lg shadow-sm transition-all cursor-pointer">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                        Google Calendar
+                    </a>
+                    
+                    <a id="btn-outlook" target="_blank" class="flex items-center justify-center gap-3 w-full bg-white border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-slate-700 font-medium py-3 px-4 rounded-lg shadow-sm transition-all cursor-pointer">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="#0072C6"><path d="M0 0h24v24H0z" fill="none"/><path d="M17.5 2H6.5C5.1 2 4 3.1 4 4.5v15C4 20.9 5.1 22 6.5 22h11c1.4 0 2.5-1.1 2.5-2.5v-15C20 3.1 18.9 2 17.5 2zM18.5 19.5c0 .6-.4 1-1 1h-11c-.6 0-1-.4-1-1v-15c0-.6.4-1 1-1h11c.6 0 1 .4 1 1v15z"/></svg>
+                        Outlook Web
+                    </a>
+                    
+                    <button id="btn-apple" class="flex items-center justify-center gap-3 w-full bg-white border border-slate-200 hover:border-slate-800 hover:bg-slate-50 text-slate-700 font-medium py-3 px-4 rounded-lg shadow-sm transition-all cursor-pointer">
+                        <svg class="w-5 h-5 text-slate-800" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8zM11 7h2v6h-2zm0 8h2v2h-2z"/></svg>
+                        Apple Calendar / Outlook Desktop (.ics)
+                    </button>
+
+                    <a id="btn-yahoo" target="_blank" class="flex items-center justify-center gap-3 w-full bg-white border border-slate-200 hover:border-purple-500 hover:bg-purple-50 text-slate-700 font-medium py-3 px-4 rounded-lg shadow-sm transition-all cursor-pointer">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="#400090"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
+                        Yahoo Calendar
+                    </a>
+                </div>
+
+                <div class="mt-8 text-center border-t border-slate-100 pt-6">
+                    <a href="?" class="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition">← Crea un nuovo evento</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURAZIONE
+        // ==========================================
+        // Inserisci qui l'URL dove ospiterai il file (es. "https://il-tuo-sito.com/app/")
+        // Se lasciato vuoto, verrà usato automaticamente l'indirizzo corrente del browser.
+        const BASE_URL = "";
+
+        // Funzioni di Utility per formattazione date
+        const formatICSDate = (dateStr) => {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        };
+
+        const formatDisplayDate = (dateStr) => {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return new Date(dateStr).toLocaleDateString('it-IT', options);
+        };
+
+        // Elementi UI
+        const app = document.getElementById('app');
+        const createMode = document.getElementById('create-mode');
+        const viewMode = document.getElementById('view-mode');
+        const form = document.getElementById('event-form');
+        const resultContainer = document.getElementById('result-container');
+        const generatedLink = document.getElementById('generated-link');
+        const copyBtn = document.getElementById('copy-btn');
+
+        // Controlla se ci sono parametri nell'URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const eventDataParam = urlParams.get('d');
+
+        // Mostra l'app (rimuove la classe cloak)
+        app.classList.remove('cloak');
+
+        if (eventDataParam) {
+            // == MODALITÀ RICEZIONE ==
+            createMode.classList.add('hidden');
+            viewMode.classList.remove('hidden');
+
+            try {
+                // Decodifica la stringa Base64 e parsala come JSON
+                const jsonStr = decodeURIComponent(atob(eventDataParam));
+                const event = JSON.parse(jsonStr);
+
+                // Validazione base
+                if (!event.title || !event.start || !event.end) throw new Error("Dati obbligatori mancanti");
+
+                document.getElementById('event-details').classList.remove('hidden');
+
+                // Popola i dettagli nell'interfaccia
+                document.getElementById('view-title').textContent = event.title;
+                document.getElementById('view-start').textContent = formatDisplayDate(event.start);
+                document.getElementById('view-end').textContent = formatDisplayDate(event.end);
+                
+                if (event.location) {
+                    document.getElementById('view-location').textContent = event.location;
+                } else {
+                    document.getElementById('view-location-container').classList.add('hidden');
+                }
+
+                if (event.description) {
+                    document.getElementById('view-description').textContent = event.description;
+                } else {
+                    document.getElementById('view-description-container').classList.add('hidden');
+                }
+
+                // Setup Link di Esportazione
+                const encTitle = encodeURIComponent(event.title);
+                const encDesc = encodeURIComponent(event.description || '');
+                const encLoc = encodeURIComponent(event.location || '');
+
+                const gStart = formatICSDate(event.start);
+                const gEnd = formatICSDate(event.end);
+
+                // 1. Google Calendar
+                document.getElementById('btn-google').href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encTitle}&dates=${gStart}/${gEnd}&details=${encDesc}&location=${encLoc}`;
+
+                // 2. Outlook Web
+                document.getElementById('btn-outlook').href = `https://outlook.live.com/calendar/0/deeplink/compose?path=/calendar/action/compose&rru=addevent&subject=${encTitle}&startdt=${event.start}&enddt=${event.end}&body=${encDesc}&location=${encLoc}`;
+
+                // 3. Yahoo Calendar
+                document.getElementById('btn-yahoo').href = `https://calendar.yahoo.com/?v=60&view=d&type=20&title=${encTitle}&st=${gStart}&et=${gEnd}&desc=${encDesc}&in_loc=${encLoc}`;
+
+                // 4. Apple/Outlook Desktop (.ics)
+                document.getElementById('btn-apple').addEventListener('click', () => {
+                    const icsContent = [
+                        'BEGIN:VCALENDAR',
+                        'VERSION:2.0',
+                        'PRODID:-//Event Linker//IT',
+                        'BEGIN:VEVENT',
+                        `DTSTART:${gStart}`,
+                        `DTEND:${gEnd}`,
+                        `SUMMARY:${event.title.replace(/,/g, '\\,')}`,
+                        `DESCRIPTION:${(event.description || '').replace(/\n/g, '\\n')}`,
+                        `LOCATION:${(event.location || '').replace(/,/g, '\\,')}`,
+                        'END:VEVENT',
+                        'END:VCALENDAR'
+                    ].join('\r\n');
+
+                    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'evento.ics';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                });
+
+            } catch (err) {
+                console.error("Errore durante la decodifica dei dati dell'evento:", err);
+                document.getElementById('error-message').classList.remove('hidden');
+            }
+        } else {
+            // == MODALITÀ CREAZIONE ==
+            createMode.classList.remove('hidden');
+            viewMode.classList.add('hidden');
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const event = {
+                    title: document.getElementById('title').value,
+                    start: document.getElementById('start').value,
+                    end: document.getElementById('end').value,
+                    location: document.getElementById('location').value,
+                    description: document.getElementById('description').value
+                };
+
+                // Validazione base date
+                if (new Date(event.end) <= new Date(event.start)) {
+                    alert('La data e ora di fine devono essere successive a quelle di inizio.');
+                    return;
+                }
+
+                // Codifica i dati dell'evento in Base64 (URL Safe)
+                const jsonStr = JSON.stringify(event);
+                const base64Str = btoa(encodeURIComponent(jsonStr));
+                
+                // Genera il link universale
+                let finalBaseUrl = BASE_URL.trim();
+                if (!finalBaseUrl) {
+                    finalBaseUrl = window.location.origin + window.location.pathname;
+                }
+                
+                // Seleziona il separatore corretto se l'URL ha già dei parametri
+                const separator = finalBaseUrl.includes('?') ? '&' : '?';
+                const link = `${finalBaseUrl}${separator}d=${base64Str}`;
+                
+                generatedLink.value = link;
+                resultContainer.classList.remove('hidden');
+                
+                // Scroll in basso per mostrare il link
+                resultContainer.scrollIntoView({ behavior: 'smooth' });
+            });
+
+            // Funzionalità per copiare il link
+            copyBtn.addEventListener('click', () => {
+                generatedLink.select();
+                document.execCommand('copy');
+                
+                // Feedback visivo
+                const origText = copyBtn.textContent;
+                copyBtn.textContent = 'Copiato!';
+                copyBtn.classList.replace('bg-indigo-600', 'bg-green-600');
+                copyBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-green-700');
+                
+                setTimeout(() => {
+                    copyBtn.textContent = origText;
+                    copyBtn.classList.replace('bg-green-600', 'bg-indigo-600');
+                    copyBtn.classList.replace('hover:bg-green-700', 'hover:bg-indigo-700');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
